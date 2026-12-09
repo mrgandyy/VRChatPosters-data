@@ -17,7 +17,7 @@ jobs:
     timeout-minutes: 40
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url || steps.retry.outputs.page_url || steps.final.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url || steps.retry.outputs.page_url || steps.retry3.outputs.page_url || steps.retry4.outputs.page_url || steps.final.outputs.page_url }}
     steps:
       - uses: actions/checkout@v6
       - uses: actions/configure-pages@v5
@@ -39,11 +39,12 @@ jobs:
         uses: actions/deploy-pages@v4
         with:
           artifact_name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
-          # a healthy deploy takes under 3 min; give up on a hung one after 4 so the retry runs sooner
-          timeout: 240000
+          # 9 Dec 2026: a deploy either finishes in about 1 min or sticks in syncing_files; a retry right after
+          # a stuck one finishes in about 1 min. So give up on a stuck attempt after 2.5 min and try again.
+          timeout: 150000
       - name: Back off after Pages failure
         if: steps.deployment.outcome == 'failure'
-        run: sleep 30
+        run: sleep 20
       - name: Retry Pages deployment
         if: steps.deployment.outcome == 'failure'
         id: retry
@@ -51,16 +52,44 @@ jobs:
         uses: actions/deploy-pages@v4
         with:
           artifact_name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
-          # a healthy deploy takes under 3 min; give up on a hung one after 4 so the retry runs sooner
-          timeout: 240000
+          # 9 Dec 2026: a deploy either finishes in about 1 min or sticks in syncing_files; a retry right after
+          # a stuck one finishes in about 1 min. So give up on a stuck attempt after 2.5 min and try again.
+          timeout: 150000
+      - name: Back off before third attempt
+        if: steps.retry.outcome == 'failure'
+        run: sleep 20
+      - name: Third Pages deployment attempt
+        if: steps.retry.outcome == 'failure'
+        id: retry3
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
+          # 9 Dec 2026: a deploy either finishes in about 1 min or sticks in syncing_files; a retry right after
+          # a stuck one finishes in about 1 min. So give up on a stuck attempt after 2.5 min and try again.
+          timeout: 150000
+      - name: Back off before fourth attempt
+        if: steps.retry3.outcome == 'failure'
+        run: sleep 30
+      - name: Fourth Pages deployment attempt
+        if: steps.retry3.outcome == 'failure'
+        id: retry4
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
+          # 9 Dec 2026: a deploy either finishes in about 1 min or sticks in syncing_files; a retry right after
+          # a stuck one finishes in about 1 min. So give up on a stuck attempt after 2.5 min and try again.
+          timeout: 150000
       - name: Back off before final attempt
-        if: steps.retry.outcome == 'failure'
-        run: sleep 60
+        if: steps.retry4.outcome == 'failure'
+        run: sleep 45
       - name: Final Pages deployment attempt
-        if: steps.retry.outcome == 'failure'
+        if: steps.retry4.outcome == 'failure'
         id: final
         uses: actions/deploy-pages@v4
         with:
           artifact_name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
-          # a healthy deploy takes under 3 min; give up on a hung one after 4 so the retry runs sooner
-          timeout: 240000
+          # 9 Dec 2026: a deploy either finishes in about 1 min or sticks in syncing_files; a retry right after
+          # a stuck one finishes in about 1 min. So give up on a stuck attempt after 2.5 min and try again.
+          timeout: 150000
